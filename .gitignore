@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+venv311/
+venv_clean/
+.env
+
+# Large files (too big for GitHub)
+*.mp4
+*.avi
+*.mov
+*.pt
+*.onnx
+runs/
+dataset/
+dataset1/
+dataset2/
+dataset_merged/
+models/
+logs/
+exports/
+reports/
+violations/
+dashboard/*.mp4
+
+# IDE
+.vscode/
+.idea/
+
+# Firebase key (sensitive - add manually on deployment)
+serviceAccountKey.json
+ev-priority-sys-001-*.json
+
+# Backups
+*.bak
+
+# Temporary / Scratch Files
+test_fp.py
+test_pipeline.py
+test_model.py
+create_missing_labels_all.py
+remove_extra_labels_final.py
+merge_datasets.py
+fix_labels.py
+clean_git_history.bat
+fix_git_author.bat
+video_test.py
+
+# OS
+Thumbs.db
+.DS_Store

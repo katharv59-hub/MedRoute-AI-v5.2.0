@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <meta name="theme-color" content="#060614">
+  <title>MedRoute AI — Command Center v4.0</title>
+  <meta name="description" content="MedRoute AI — Real-time emergency vehicle monitoring, violation tracking, and traffic analytics dashboard">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚑</text></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Sidebar Navigation -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🚑</div>
+      <div><h1><span>MedRoute</span> AI</h1><div class="sub">Command Center v4.0</div></div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-item active" data-panel="overview"><span class="icon">📡</span><span>Overview</span></div>
+      <div class="nav-item" data-panel="violations"><span class="icon">🚨</span><span>Violations</span></div>
+      <div class="nav-item" data-panel="vehicles"><span class="icon">🔍</span><span>Vehicle Lookup</span></div>
+      <div class="nav-item" data-panel="ambulance"><span class="icon">🏥</span><span>Ambulance History</span></div>
+      <div class="nav-item" data-panel="traffic"><span class="icon">🚦</span><span>Traffic Analytics</span></div>
+    </div>
+  </nav>
+
+  <div class="main-wrap">
+    <div class="watchlist-banner" id="watchlistBanner"></div>
+    <header class="hdr">
+      <div class="tabs" id="tabs"></div>
+      <div class="live off" id="lb"><div class="dot"></div><span id="lt">Connecting...</span></div>
+    </header>
+
+    <div class="main">
+      <!-- Top Stats -->
+      <div class="stats">
+        <div class="sc alert"><div class="sl">Active Alerts</div><div class="sv" id="sAlerts">0</div></div>
+        <div class="sc"><div class="sl">Detections Today</div><div class="sv" id="sToday">0</div></div>
+        <div class="sc"><div class="sl">Avg Confidence</div><div class="sv" id="sConf">—</div></div>
+        <div class="sc"><div class="sl">Total Violations</div><div class="sv" id="sViolations" style="color:var(--red)">0</div></div>
+        <div class="sc"><div class="sl">Uptime</div><div class="sv" id="sUp">—</div></div>
+      </div>
+
+      <!-- ═══ PANEL: OVERVIEW ═══ -->
+      <div class="panel active" id="panel-overview">
+        <div class="grid">
+          <div class="card">
+            <div class="ct">Junction Map — <span id="mJid">J1</span></div>
+            <div class="jmap">
+              <div class="rd rd-h"></div><div class="rd rd-v"></div>
+              <div class="rd-c"><span id="mLabel">J1</span></div>
+              <div class="sig s-n r" id="sN"></div><div class="sig s-s r" id="sS"></div>
+              <div class="sig s-e r" id="sE"></div><div class="sig s-w r" id="sW"></div>
+              <div class="dl d-n">North</div><div class="dl d-s">South</div>
+              <div class="dl d-e">East</div><div class="dl d-w">West</div>
+              <div class="ai a-n" id="aN">🚑</div><div class="ai a-s" id="aS">🚑</div>
+              <div class="ai a-e" id="aE">🚑</div><div class="ai a-w" id="aW">🚑</div>
+            </div>
+            <div style="text-align:center;margin-top:12px">
+              <div class="il">Signal Countdown</div>
+              <div style="font-size:20px;font-weight:700;color:var(--green)" id="sigCountdown">—</div>
+              <div class="il" style="margin-top:4px">Green Lane: <span id="sigLane" style="color:var(--accent)">—</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="ct">Detection Details</div>
+            <div class="dp">
+              <div class="ds ds-ok" id="dStat"><span>✓</span><span id="dText">Monitoring — No ambulance</span></div>
+              <div class="ig">
+                <div class="ii"><div class="il">Lane</div><div class="iv" id="iLane">—</div></div>
+                <div class="ii"><div class="il">Confidence</div><div class="iv" id="iConf">—</div></div>
+                <div class="ii"><div class="il">Type</div><div class="iv" id="iType">—</div></div>
+                <div class="ii"><div class="il">Color</div><div class="iv" id="iCol">—</div></div>
+                <div class="ii"><div class="il">Text/Symbol</div><div class="iv" id="iTxt">—</div></div>
+                <div class="ii"><div class="il">Priority</div><div class="iv" id="iPri">—</div></div>
+              </div>
+              <div>
+                <div class="il" style="margin-bottom:6px">Detection Methods</div>
+                <div class="mb">
+                  <span class="badge" id="bY">YOLO</span><span class="badge" id="bO">OCR</span>
+                  <span class="badge" id="bS">✚ SYMBOL</span><span class="badge" id="bC">COLOR</span>
+                </div>
+              </div>
+              <div class="ii"><div class="il">Last Update</div><div class="iv" id="iTs" style="font-size:11px">—</div></div>
+            </div>
+          </div>
+          <div class="card hfull">
+            <div class="ct">Alert History</div>
+            <div class="hs" id="hScroll">
+              <table class="ht"><thead><tr>
+                <th>Time</th><th>Junction</th><th>Lane</th><th>Confidence</th><th>Method</th><th>Type</th><th>Symbol/Text</th>
+              </tr></thead><tbody id="hBody"><tr><td colspan="7" class="empty">No detections yet</td></tr></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: VIOLATIONS ═══ -->
+      <div class="panel" id="panel-violations">
+        <div class="grid">
+          <div class="card hfull">
+            <div class="ct" style="display:flex;justify-content:space-between;align-items:center">
+              <span>🚨 Violations Feed — Today: <span id="vCountToday" style="color:var(--red)">0</span></span>
+              <div style="display:flex;gap:8px">
+                <button class="btn" id="exportCSV">📥 Export CSV</button>
+              </div>
+            </div>
+            <div class="search-box">
+              <input type="text" id="violSearchInput" placeholder="Search by plate number...">
+              <button class="btn" id="violSearchBtn">Search</button>
+            </div>
+            <div class="hs">
+              <table class="ht"><thead><tr>
+                <th>Plate</th><th>Violation Type</th><th>Junction/Lane</th><th>Time</th><th>Confidence</th>
+              </tr></thead><tbody id="vBody"><tr><td colspan="5" class="empty">No violations recorded</td></tr></tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: VEHICLE LOOKUP ═══ -->
+      <div class="panel" id="panel-vehicles">
+        <div class="grid">
+          <div class="card hfull">
+            <div class="ct">🔍 Vehicle Lookup</div>
+            <div class="search-box">
+              <input type="text" id="vehSearchInput" placeholder="Enter plate number (e.g. MH12AB1234)">
+              <button class="btn" id="vehSearchBtn">Search</button>
+            </div>
+            <div id="vehResult"><div class="empty">Enter a plate number to search</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: AMBULANCE HISTORY ═══ -->
+      <div class="panel" id="panel-ambulance">
+        <div class="stats" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px">
+          <div class="sc"><div class="sl">Today</div><div class="sv" id="ambToday">0</div></div>
+          <div class="sc"><div class="sl">All Time</div><div class="sv" id="ambAlltime">0</div></div>
+          <div class="sc"><div class="sl">Avg Response</div><div class="sv" id="ambAvgRT" style="font-size:18px">—</div></div>
+          <div class="sc"><div class="sl">Avg Confidence</div><div class="sv" id="ambAvgConf">—</div></div>
+          <div class="sc"><div class="sl">Busiest Junction</div><div class="sv" id="ambBusyJunc" style="font-size:18px">—</div></div>
+        </div>
+        <div class="card">
+          <div class="ct">Ambulance Detection History</div>
+          <div class="hs">
+            <table class="ht"><thead><tr>
+              <th>Time</th><th>Junction</th><th>Confidence</th><th>Method</th><th>Speed</th><th>Corridor</th>
+            </tr></thead><tbody id="ambBody"><tr><td colspan="6" class="empty">No ambulance detections</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PANEL: TRAFFIC ANALYTICS ═══ -->
+      <div class="panel" id="panel-traffic">
+        <div class="grid">
+          <div class="card">
+            <div class="ct">Live Traffic — <span id="tJunction">J1</span></div>
+            <div class="ig">
+              <div class="ii"><div class="il">Vehicles/Min</div><div class="iv" id="tVPM" style="color:var(--accent)">0</div></div>
+              <div class="ii"><div class="il">In Frame Now</div><div class="iv" id="tCurrent">0</div></div>
+              <div class="ii"><div class="il">Avg Speed</div><div class="iv" id="tSpeed">— km/h</div></div>
+              <div class="ii"><div class="il">Congestion</div><div class="iv"><span class="cong-badge cong-low" id="tCongestion">LOW</span></div></div>
+            </div>
+            <div class="traffic-stats" style="margin-top:14px">
+              <div class="ii"><div class="il">🚗 Cars</div><div class="iv" id="tCars">0</div></div>
+              <div class="ii"><div class="il">🚛 Trucks</div><div class="iv" id="tTrucks">0</div></div>
+              <div class="ii"><div class="il">🏍️ Bikes</div><div class="iv" id="tBikes">0</div></div>
+              <div class="ii"><div class="il">🚑 Ambulances</div><div class="iv" id="tAmbs">0</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="ct">Signal Timing</div>
+            <div style="text-align:center;padding:20px 0">
+              <div class="il">Current Green Lane</div>
+              <div style="font-size:28px;font-weight:800;color:var(--green);margin:8px 0" id="sigCountdown2">—</div>
+              <div style="font-size:16px;font-weight:600;color:var(--accent)">remaining</div>
+            </div>
+            <div class="ig" style="margin-top:12px">
+              <div class="ii" style="text-align:center"><div class="il">Min Green</div><div class="iv">15s</div></div>
+              <div class="ii" style="text-align:center"><div class="il">Max Green</div><div class="iv">60s</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">MedRoute AI v4.0.0 — Emergency Vehicle Priority System • Traffic Law Enforcement • Built for Indian Roads</div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
