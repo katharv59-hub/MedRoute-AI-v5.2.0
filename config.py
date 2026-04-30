@@ -38,13 +38,13 @@ if not SERVICE_ACCOUNT_KEY:
 
 # ============ VIDEO SOURCE ============
 _video_candidates = [
-    os.path.join(BASE_DIR, "Test_699.mp4"),
-    os.path.join(BASE_DIR, "TEST_699.mp4"),
-    os.path.join(BASE_DIR, "test_699.mp4"),
+    os.path.join(BASE_DIR, "Test_67.mp4"),
+    os.path.join(BASE_DIR, "TEST_67.mp4"),
+    os.path.join(BASE_DIR, "test_67.mp4"),
 ]
 VIDEO_SOURCE = next(
     (p for p in _video_candidates if os.path.exists(p)),
-    os.path.join(BASE_DIR, "Test_699.mp4"),
+    os.path.join(BASE_DIR, "Test_67.mp4"),
 )
 
 # ============================================================
@@ -385,12 +385,39 @@ TEST_INJECT_EVERY_N_FRAMES = 150
 #  1.0 = normal speed, 0.5 = half, 0.25 = quarter
 #  Press + / - during playback to adjust
 # ============================================================
-VIDEO_PLAYBACK_SPEED = 0.3
+VIDEO_PLAYBACK_SPEED = 0.5
 VIDEO_FRAME_DELAY_MS = 30
 
 # ============================================================
 #  SIMPLE MODE
 #  True = direct main-loop detection (no threads, no drops)
-#  False = multi-threaded pipeline
+#  False = multi-threaded pipeline (v5.3 optimized)
 # ============================================================
 SIMPLE_MODE = True
+
+# ============================================================
+#  PIPELINE — RTX 4050 Optimizations (v5.3)
+# ============================================================
+USE_BATCH_INFERENCE = False    # batch N frames for GPU efficiency
+BATCH_SIZE = 2                 # frames per batch (when enabled)
+USE_GPU_WARMUP = True          # warm up CUDA kernels before main loop
+USE_PRIORITY_QUEUE = True      # ambulance frames get priority in queue
+
+# ── Inference optimization ──
+INFERENCE_IOU = 0.45           # NMS IOU threshold
+INFERENCE_MAX_DET = 20         # max detections per frame
+USE_AGNOSTIC_NMS = True        # class-agnostic NMS
+USE_MULTISCALE = False         # multi-scale detection (slower but better for far)
+
+# ── Threading ──
+USE_DEDICATED_FIREBASE_THREAD = True
+USE_OCR_THREAD_POOL = True
+OCR_THREAD_POOL_SIZE = 2
+USE_ZERO_COPY_FRAMES = True
+
+# ── Detection quality ──
+USE_TEMPORAL_ENSEMBLE = True
+TEMPORAL_ENSEMBLE_FRAMES = 5
+USE_LANE_CONFIDENCE_BOOST = True
+LANE_BOOST_VALUE = 0.05
+LANE_BOOST_MIN_FRAMES = 3

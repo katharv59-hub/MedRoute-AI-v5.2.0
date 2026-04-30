@@ -175,10 +175,7 @@ def run_detection(junction_id, video_source):
         log.error("Model loading failed!")
         return
 
-    # ADD THIS DEBUG BLOCK ↓↓↓
-    print("\n========== MODEL DEBUG ==========")
-    print("Loaded model path:", model_path)
-    print("=================================\n")
+    log.info(f"Model path: {model_path}")
 
     gpu = validate_gpu() and USE_GPU
     use_fp16 = should_use_fp16() and gpu
@@ -188,8 +185,6 @@ def run_detection(junction_id, video_source):
     log.info(f"[{junction_id}] Model: {os.path.basename(model_path)} | "
              f"Mode: {PERFORMANCE_MODE} | {device_mode} | FP16: {use_fp16}")
 
-    from queue_manager import PipelineQueues
-    from pipeline_threads import VideoCaptureThread, InferenceWorkerThread, ProcessingWorkerThread, AsyncLoggingThread
     try:
         from config import DEBUG_PERFORMANCE
     except ImportError:
@@ -476,6 +471,13 @@ def run_detection(junction_id, video_source):
     # ══════════════════════════════════════════════════════════
     #  THREADED PIPELINE MODE (SIMPLE_MODE = False)
     # ══════════════════════════════════════════════════════════
+    from queue_manager import PipelineQueues
+    from pipeline_threads import (
+        VideoCaptureThread, InferenceWorkerThread,
+        ProcessingWorkerThread, AsyncLoggingThread,
+        FirebaseSenderThread, warmup_gpu
+    )
+
     # Setup queues
     queues = PipelineQueues(maxsize=5)
 
@@ -507,7 +509,9 @@ def run_detection(junction_id, video_source):
     # Thread Setup
     source_is_file = isinstance(video_source, str) and os.path.isfile(video_source)
     video_thread = VideoCaptureThread(cap, queues, FRAME_SKIP, source_is_file)
-    inference_thread = InferenceWorkerThread(model, gpu, queues)
+    inference_thread = InferenceWorkerThread(
+        model, gpu, queues, {"fw": fw, "fh": fh}, use_fp16
+    )
 
     state_dict = {
         "green_corridor_active": False,
@@ -553,21 +557,27 @@ def run_detection(junction_id, video_source):
 
     processing_thread = ProcessingWorkerThread(queues, state_dict, processors, config_params, functions)
     logging_thread = AsyncLoggingThread(queues, config_params, functions)
+    firebase_thread = FirebaseSenderThread(queues)
+
+    # ── GPU warmup (RTX 4050 CUDA kernel init) ──
+    warmup_gpu(model, gpu)
 
     video_thread.start()
     inference_thread.start()
     processing_thread.start()
+    firebase_thread.start()
     logging_thread.start()
 
     # ── Validate thread startup ──
-    time.sleep(0.2)
+    time.sleep(0.3)
     for tname, tobj in [("video", video_thread), ("inference", inference_thread),
-                         ("processing", processing_thread), ("logging", logging_thread)]:
+                         ("processing", processing_thread), ("firebase", firebase_thread),
+                         ("logging", logging_thread)]:
         if not tobj.is_alive():
             log.error(f"Thread '{tname}' failed to start!")
             raise RuntimeError(f"Thread '{tname}' failed to start")
 
-    log.info("All threads started successfully.")
+    log.info("All 5 threads started successfully ✓")
 
     # ── FPS protection state ──
     _dynamic_frame_skip = FRAME_SKIP
@@ -591,17 +601,25 @@ def run_detection(junction_id, video_source):
 
         # ── Safe queue get with queue.Empty handling ──
         try:
-            item = queues.processed_frame_queue.get(timeout=0.05)
+            item = queues.display_queue.get(timeout=0.05)
         except queue.Empty:
             # Check for end-of-stream
             if not video_thread.is_alive() and queues.frame_queue.empty() \
-                    and queues.detection_queue.empty() and queues.processed_frame_queue.empty():
+                    and queues.display_queue.empty():
                 log.info("Video stream ended.")
                 break
 
-            # ── Automatic recovery: restart stalled processing thread ──
+            # ── Thread health monitoring + auto-restart ──
             if time.time() - _last_queue_item_time > 5.0:
-                if not processing_thread.is_alive() and _processing_restart_count < 3:
+                if not inference_thread.is_alive() and _processing_restart_count < 3:
+                    log.warning("Inference thread stalled — restarting...")
+                    inference_thread = InferenceWorkerThread(
+                        model, gpu, queues, {"fw": fw, "fh": fh}, use_fp16
+                    )
+                    inference_thread.start()
+                    _processing_restart_count += 1
+                    _last_queue_item_time = time.time()
+                elif not processing_thread.is_alive() and _processing_restart_count < 3:
                     log.warning("Processing thread stalled — restarting...")
                     processing_thread = ProcessingWorkerThread(
                         queues, state_dict, processors, config_params, functions
@@ -609,7 +627,6 @@ def run_detection(junction_id, video_source):
                     processing_thread.start()
                     _processing_restart_count += 1
                     _last_queue_item_time = time.time()
-                    log.info(f"Processing thread restarted (attempt #{_processing_restart_count})")
             continue
         except Exception:
             continue
@@ -853,10 +870,14 @@ def run_detection(junction_id, video_source):
                     pass
                 log.info("[TEST] Manual ambulance injection")
 
-    # ── Cleanup ──
+    # ── Cleanup all threads ──
     video_thread.stop()
     queues.frame_queue.put("STOP")
-    
+    inference_thread.stop()
+    processing_thread.stop()
+    firebase_thread.stop()
+    logging_thread.stop()
+
     stats.save()
     if heatmap: heatmap.save()
     if watchdog: watchdog.stop()
